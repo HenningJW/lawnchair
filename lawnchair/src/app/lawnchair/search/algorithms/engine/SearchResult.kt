@@ -7,6 +7,7 @@ import app.lawnchair.search.algorithms.data.ContactInfo
 import app.lawnchair.search.algorithms.data.IFileInfo
 import app.lawnchair.search.algorithms.data.RecentKeyword
 import app.lawnchair.search.algorithms.data.SettingInfo
+import app.lawnchair.search.algorithms.engine.provider.apps.MatchType
 import com.android.launcher3.model.data.AppInfo
 
 /**
@@ -19,6 +20,15 @@ sealed interface SearchResult {
     data class File(val data: IFileInfo) : SearchResult
     data class Setting(val data: SettingInfo) : SearchResult
     data class Shortcut(val data: ShortcutInfo) : SearchResult
+
+    /** An app shortcut from any app; [isQuickLaunch] marks the highlighted result. */
+    data class AppAction(
+        val data: ShortcutInfo,
+        val label: String,
+        val appTitle: String,
+        val matchType: MatchType,
+        val isQuickLaunch: Boolean = false,
+    ) : SearchResult
     data class WebSuggestion(val suggestion: String, val provider: String) : SearchResult
     data class History(val data: RecentKeyword) : SearchResult
     data class Calculation(val data: app.lawnchair.search.algorithms.data.Calculation) : SearchResult

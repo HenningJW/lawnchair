@@ -171,6 +171,8 @@ class PreferenceManager @Inject constructor(
     val searchResultStartPageSuggestion = BoolPref("pref_searchResultStartPageSuggestion", true, recreate)
     val searchResultSettingsEntry = BoolPref("pref_searchResultSettingsEntry", false, recreate)
     val searchResulRecentSuggestion = BoolPref("pref_searchResultRecentSuggestion", false, recreate)
+    val searchResultAppActions = BoolPref("pref_searchResultAppActions", true)
+    val searchActionAutocomplete = BoolPref("pref_searchActionAutocomplete", true)
 
     val themedIcons = BoolPref("themed_icons", false, reloadIcons)
     val drawerThemedIcons = BoolPref("drawer_themed_icons", false, reloadIcons)

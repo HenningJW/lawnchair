@@ -8,6 +8,7 @@ import app.lawnchair.search.adapter.SearchLinksTarget
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.search.adapter.SearchTargetFactory
 import app.lawnchair.search.algorithms.engine.ActionsSectionBuilder
+import app.lawnchair.search.algorithms.engine.AppActionsSectionBuilder
 import app.lawnchair.search.algorithms.engine.AppsAndShortcutsSectionBuilder
 import app.lawnchair.search.algorithms.engine.CalculationSectionBuilder
 import app.lawnchair.search.algorithms.engine.ContactsSectionBuilder
@@ -26,6 +27,8 @@ import app.lawnchair.search.algorithms.engine.provider.FileSearchProvider
 import app.lawnchair.search.algorithms.engine.provider.HistorySearchProvider
 import app.lawnchair.search.algorithms.engine.provider.SettingsSearchProvider
 import app.lawnchair.search.algorithms.engine.provider.ShortcutSearchProvider
+import app.lawnchair.search.algorithms.engine.provider.actions.AppActionIndex
+import app.lawnchair.search.algorithms.engine.provider.actions.AppActionSearchProvider
 import app.lawnchair.search.algorithms.engine.provider.apps.AppSearchProvider
 import app.lawnchair.search.algorithms.engine.provider.web.CustomWebSearchProvider
 import app.lawnchair.search.algorithms.engine.provider.web.WebSuggestionProvider
@@ -33,6 +36,7 @@ import com.android.launcher3.LauncherAppState
 import com.android.launcher3.R
 import com.android.launcher3.allapps.BaseAllAppsAdapter
 import com.android.launcher3.search.SearchCallback
+import com.android.launcher3.util.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,11 +66,36 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
         WebSuggestionProvider,
     )
 
+    // Searched again when the app action index finishes loading.
+    @Volatile
+    private var lastSearch: Pair<String, SearchCallback<BaseAllAppsAdapter.AdapterItem>>? = null
+
+    // A field because AppActionIndex holds it weakly; called on a background thread.
+    private val onAppActionsUpdated: () -> Unit = {
+        Executors.MAIN_EXECUTOR.execute {
+            lastSearch?.let { (query, callback) -> doSearch(query, callback) }
+        }
+    }
+
+    init {
+        AppActionIndex.addOnUpdatedListener(onAppActionsUpdated)
+        AppActionIndex.prewarm(context)
+    }
+
     override fun doSearch(query: String, callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
+        lastSearch = query to callback
         modelRetryJob?.cancel()
         modelRetryJob = appState.model.runWhenModelLoaded(coroutineScope) { apps ->
             val appResults = appSearchProvider.search(context, query, apps)
             val shortcutResults = shortcutSearchProvider.search(context, appResults)
+            val appActionResults = AppActionSearchProvider.search(
+                context = context,
+                query = query,
+                apps = apps.data,
+                appResults = appResults.map { it.data },
+                // Its shortcuts are already listed under the single app result.
+                excludedApp = appResults.singleOrNull()?.data?.takeIf { shortcutResults.isNotEmpty() },
+            )
 
             currentJob?.cancel()
             currentJob = coroutineScope.launch {
@@ -88,7 +117,8 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
                     val calcResult = CalculatorSearchProvider.search(context, query)
                         .firstOrNull()
 
-                    val allResults = appResults + shortcutResults + (calcResult ?: emptyList()) + nonAppResults + generateActionResults(query)
+                    val allResults = appResults + shortcutResults + appActionResults +
+                        (calcResult ?: emptyList()) + nonAppResults + generateActionResults(query)
 
                     val searchTargets = translateToSearchTargets(allResults)
                     setFirstItemQuickLaunch(searchTargets)
@@ -102,6 +132,7 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     }
 
     override fun doZeroStateSearch(callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
+        lastSearch = null
         modelRetryJob?.cancel()
         currentJob?.cancel()
 
@@ -139,6 +170,7 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
     }
 
     override fun cancel(interruptActiveRequests: Boolean) {
+        if (interruptActiveRequests) lastSearch = null
         modelRetryJob?.cancel()
         currentJob?.cancel()
     }
@@ -180,6 +212,7 @@ class LawnchairLocalSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm
 
     private val sectionBuilders: List<SectionBuilder> = listOf(
         AppsAndShortcutsSectionBuilder,
+        AppActionsSectionBuilder,
         CalculationSectionBuilder,
         WebSuggestionsSectionBuilder,
         ContactsSectionBuilder,

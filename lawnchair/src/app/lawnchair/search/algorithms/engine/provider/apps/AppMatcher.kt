@@ -3,9 +3,9 @@ package app.lawnchair.search.algorithms.engine.provider.apps
 import java.util.Locale
 import me.xdrop.fuzzywuzzy.FuzzySearch
 
-internal data class MatchResult(val score: Float, val type: MatchType)
+data class MatchResult(val score: Float, val type: MatchType)
 
-internal enum class MatchType(val priority: Int) {
+enum class MatchType(val priority: Int) {
     EXACT_MATCH(0),
     DIRECT_PREFIX(1),
     INITIALS(2),
@@ -17,7 +17,8 @@ internal enum class MatchType(val priority: Int) {
 }
 
 /**
- * A utility object for matching a search query against an application's name.
+ * A utility object for matching a search query against an application's name. It is also used
+ * for app action labels (see `AppActionSearchProvider`); any short text works.
  *
  * This object provides a prioritized, rule-based matching algorithm to determine how well a
  * given query string matches an app's name. The matching process is executed in a specific

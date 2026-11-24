@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.ViewCompat
-import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
@@ -338,8 +337,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
         hideSearchBar = prefs2.hideAppDrawerSearchBar.firstCached()
         if (hideSearchBar) {
-            // GONE so top margin/height do not reserve empty space above the app list.
-            isGone = true
+            // Not GONE: key events such as Gboard's backspace only reach laid-out views.
+            isInvisible = true
             layoutParams.height = 0
         }
     }

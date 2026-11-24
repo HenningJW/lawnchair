@@ -111,7 +111,10 @@ class SearchResultIconRow(context: Context, attrs: AttributeSet?) :
                 subtitle.setPaddingRelative(subtitleStartPadding, 0, 0, 0)
             }
         }
-        setSubtitleText(target.searchAction?.subtitle, showDelimiter)
+        setSubtitleText(
+            target.searchAction?.subtitle ?: target.extras.getCharSequence(SearchResultView.EXTRA_SUBTITLE),
+            showDelimiter,
+        )
         if (shouldHandleClick(target) && !isSmall) {
             setOnClickListener {
                 target.searchAction?.intent?.let { intent -> handleSearchTargetClick(context, intent) }

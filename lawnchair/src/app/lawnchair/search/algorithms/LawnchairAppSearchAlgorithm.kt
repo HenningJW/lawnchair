@@ -6,8 +6,11 @@ import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.search.adapter.SPACE
 import app.lawnchair.search.adapter.SearchTargetCompat
 import app.lawnchair.search.adapter.SearchTargetFactory
+import app.lawnchair.search.algorithms.engine.provider.actions.AppActionIndex
+import app.lawnchair.search.algorithms.engine.provider.actions.AppActionSearchProvider
 import app.lawnchair.util.isDefaultLauncher
 import com.android.launcher3.LauncherAppState
+import com.android.launcher3.R
 import com.android.launcher3.allapps.BaseAllAppsAdapter
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.search.SearchCallback
@@ -54,7 +57,24 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
         }
     }
 
+    // Searched again when the app action index finishes loading.
+    @Volatile
+    private var lastSearch: Pair<String, SearchCallback<BaseAllAppsAdapter.AdapterItem>>? = null
+
+    // A field because AppActionIndex holds it weakly; called on a background thread.
+    private val onAppActionsUpdated: () -> Unit = {
+        Executors.MAIN_EXECUTOR.execute {
+            lastSearch?.let { (query, callback) -> doSearch(query, callback) }
+        }
+    }
+
+    init {
+        AppActionIndex.addOnUpdatedListener(onAppActionsUpdated)
+        AppActionIndex.prewarm(context)
+    }
+
     override fun doSearch(query: String, callback: SearchCallback<BaseAllAppsAdapter.AdapterItem>) {
+        lastSearch = query to callback
         modelRetryJob?.cancel()
         modelRetryJob = appState.model.runWhenModelLoaded(coroutineScope) { apps ->
             // Track the delivery job so cancel(true) (e.g. from a drawer close) can stop a
@@ -69,6 +89,7 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
 
     override fun cancel(interruptActiveRequests: Boolean) {
         if (interruptActiveRequests) {
+            lastSearch = null
             modelRetryJob?.cancel()
             currentJob?.cancel()
             resultHandler.removeCallbacksAndMessages(null)
@@ -86,12 +107,14 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
         }
 
         val searchTargets = mutableListOf<SearchTargetCompat>()
+        var appWithShortcutsShown: AppInfo? = null
 
         if (appResults.isNotEmpty()) {
             if (appResults.size == 1 && context.isDefaultLauncher()) {
                 val singleAppResult = appResults.firstOrNull()
                 val shortcuts = singleAppResult?.let { SearchUtils.getShortcuts(it, context) }
                 if (shortcuts != null && shortcuts.isNotEmpty()) {
+                    appWithShortcutsShown = singleAppResult
                     // Show app as a row alongside its shortcuts (no duplicate icon)
                     singleAppResult.let { searchTargets.add(searchTargetFactory.createAppSearchTarget(it, true)) }
                     searchTargets.addAll(shortcuts.map(searchTargetFactory::createShortcutTarget))
@@ -102,6 +125,23 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
             } else {
                 // Multiple results: show as icons
                 appResults.mapTo(searchTargets, searchTargetFactory::createAppSearchTarget)
+            }
+            searchTargets.add(searchTargetFactory.createHeaderTarget(SPACE))
+        }
+
+        val appActions = AppActionSearchProvider.search(
+            context = context,
+            query = query,
+            apps = apps,
+            appResults = appResults,
+            excludedApp = appWithShortcutsShown,
+        )
+        if (appActions.isNotEmpty()) {
+            searchTargets.add(
+                searchTargetFactory.createHeaderTarget(context.getString(R.string.all_apps_search_result_app_actions)),
+            )
+            appActions.mapTo(searchTargets) {
+                searchTargetFactory.createShortcutTarget(it.data, subtitle = it.appTitle, quickLaunch = it.isQuickLaunch)
             }
             searchTargets.add(searchTargetFactory.createHeaderTarget(SPACE))
         }

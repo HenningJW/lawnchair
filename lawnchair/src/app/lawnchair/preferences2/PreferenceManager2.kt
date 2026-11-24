@@ -667,6 +667,11 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = resourceProvider.getInt(R.dimen.config_default_search_max_result_count),
     )
 
+    val maxAppActionResultCount = preference(
+        key = intPreferencesKey(name = "max_app_action_result_count"),
+        defaultValue = 4,
+    )
+
     val maxWebSuggestionResultCount = preference(
         key = intPreferencesKey(name = "max_suggestion_result_count"),
         defaultValue = resourceProvider.getInt(R.dimen.config_default_suggestion_max_result_count),

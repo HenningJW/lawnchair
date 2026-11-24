@@ -66,7 +66,12 @@ class SearchTargetFactory(
         }.build()
     }
 
-    fun createShortcutTarget(shortcutInfo: ShortcutInfo): SearchTargetCompat {
+    /** [subtitle] is shown next to the label; [quickLaunch] marks the highlighted result. */
+    fun createShortcutTarget(
+        shortcutInfo: ShortcutInfo,
+        subtitle: CharSequence? = null,
+        quickLaunch: Boolean = false,
+    ): SearchTargetCompat {
         return SearchTargetCompat.Builder(
             SearchTargetCompat.RESULT_TYPE_SHORTCUT,
             LayoutType.SMALL_ICON_HORIZONTAL_TEXT,
@@ -74,7 +79,12 @@ class SearchTargetFactory(
         ).apply {
             setShortcutInfo(shortcutInfo)
             setUserHandle(shortcutInfo.userHandle)
-            setExtras(Bundle())
+            setExtras(
+                Bundle().apply {
+                    if (subtitle != null) putCharSequence(SearchResultView.EXTRA_SUBTITLE, subtitle)
+                    if (quickLaunch) putBoolean(SearchResultView.EXTRA_QUICK_LAUNCH, true)
+                },
+            )
         }.build()
     }
 

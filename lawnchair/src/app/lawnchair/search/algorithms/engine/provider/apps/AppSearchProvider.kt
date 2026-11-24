@@ -8,12 +8,9 @@ import app.lawnchair.search.algorithms.filterHiddenApps
 import com.android.launcher3.model.AllAppsList
 import com.android.launcher3.model.data.AppInfo
 import com.android.launcher3.search.StringMatcherUtility
-import java.text.Normalizer
 import java.util.Locale
 
 object AppSearchProvider {
-
-    private val DIACRITICS_REMOVE_PATTERN = "\\p{M}+".toRegex()
 
     fun search(context: Context, query: String, allApps: AllAppsList): List<SearchResult.App> {
         val prefs = PreferenceManager2.getInstance(context)
@@ -64,8 +61,5 @@ object AppSearchProvider {
             .take(maxResultsCount)
     }
 
-    private fun stripDiacritics(input: String): String {
-        return Normalizer.normalize(input, Normalizer.Form.NFKD)
-            .replace(DIACRITICS_REMOVE_PATTERN, "")
-    }
+    private fun stripDiacritics(input: String): String = SearchText.stripDiacritics(input)
 }

@@ -63,5 +63,6 @@ sealed interface SearchResultView {
         const val EXTRA_HIDE_ICON = "hide_icon"
         const val EXTRA_QUICK_LAUNCH = "quick_launch"
         const val EXTRA_ICON_COMPONENT_KEY = "icon_component_key"
+        const val EXTRA_SUBTITLE = "subtitle"
     }
 }

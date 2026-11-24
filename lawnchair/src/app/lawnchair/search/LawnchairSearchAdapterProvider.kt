@@ -8,6 +8,7 @@ import androidx.core.util.contains
 import app.lawnchair.allapps.views.SearchItemDecorator
 import app.lawnchair.allapps.views.SearchResultView
 import app.lawnchair.search.adapter.SearchAdapterItem
+import app.lawnchair.search.adapter.SearchTargetCompat
 import com.android.app.search.LayoutType
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.R
@@ -38,13 +39,16 @@ class LawnchairSearchAdapterProvider(
         append(SEARCH_RESULT_EMPTY_STATE, R.layout.search_result_empty_state)
         append(SEARCH_RESULT_SEARCH_SETTINGS, R.layout.search_result_search_settings)
     }
+
+    // Whether the highlighted result is an app shortcut (an app action) rather than an app.
+    private var quickLaunchIsShortcut = false
     private var quickLaunchItem: SearchResultView? = null
         set(value) {
             field = value
             appsView.searchUiManager.setFocusedResultTitle(
                 field?.titleText,
                 field?.titleText,
-                field != null,
+                field != null && quickLaunchIsShortcut,
             )
             appsView.mSearchRecyclerView.invalidate()
         }
@@ -60,6 +64,7 @@ class LawnchairSearchAdapterProvider(
             emptyList(),
         )
         if (itemView.isQuickLaunch) {
+            quickLaunchIsShortcut = adapterItem.searchTarget.resultType == SearchTargetCompat.RESULT_TYPE_SHORTCUT
             quickLaunchItem = itemView
         }
     }

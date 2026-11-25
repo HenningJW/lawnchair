@@ -707,7 +707,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 mDotRenderer.draw(canvas, mDotParams,
                         coverDotInfo == null ? 0 : coverDotInfo.getNotificationCount());
             } else {
-                mDotParams.dotColor = mBackground.getDotColor();
+                // Lawnchair: "Managed by Lawnchair" stores 0, which would draw a transparent dot.
+                int dotColor = mBackground.getDotColor();
+                mDotParams.dotColor = dotColor != 0
+                        ? dotColor : Themes.getAttrColor(getContext(), R.attr.notificationDotColor);
                 mDotRenderer.draw(canvas, mDotParams);
             }
         }

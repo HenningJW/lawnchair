@@ -119,6 +119,8 @@
     <bool name="config_default_always_reload_icons">true</bool>
     <bool name="config_default_dark_status_bar">false</bool>
     <bool name="config_default_show_notification_count">false</bool>
+    <bool name="config_default_dynamic_notification_badges">false</bool>
+    <item name="config_default_dynamic_notification_badge_size" type="dimen" format="float">0.5</item>
     <bool name="config_default_themed_hotseat_qsb">true</bool>
     <bool name="config_default_dock_search_bar_force_website">false</bool>
     <bool name="config_default_rounded_widgets">true</bool>

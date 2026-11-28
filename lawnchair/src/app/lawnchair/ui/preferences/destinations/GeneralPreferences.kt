@@ -40,6 +40,7 @@ import app.lawnchair.ui.preferences.components.colorpreference.ColorContrastWarn
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
+import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
@@ -176,6 +177,8 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
         val serviceEnabled = notificationServiceEnabled()
         val showNotificationCountAdapter = prefs2.showNotificationCount.getAdapter()
         val showNotificationCount = showNotificationCountAdapter.state.value
+        val dynamicNotificationBadgesAdapter = prefs2.dynamicNotificationBadges.getAdapter()
+        val dynamicNotificationBadges = dynamicNotificationBadgesAdapter.state.value
         val dotColor = prefs2.notificationDotColor.asState().value
         val dotTextColor = prefs2.notificationDotTextColor.asState().value
 
@@ -189,6 +192,28 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 SwitchPreference(
                     adapter = showNotificationCountAdapter,
                     label = stringResource(id = R.string.show_notification_count),
+                    // With dynamic badges, only notifications without a photo get a dot.
+                    description = if (dynamicNotificationBadges) {
+                        stringResource(id = R.string.show_notification_count_dynamic_badges_description)
+                    } else {
+                        null
+                    },
+                )
+            }
+            ExpandAndShrink(visible = canDisplayNotificationDot) {
+                SwitchPreference(
+                    adapter = dynamicNotificationBadgesAdapter,
+                    label = stringResource(id = R.string.dynamic_notification_badges),
+                    description = stringResource(id = R.string.dynamic_notification_badges_description),
+                )
+            }
+            ExpandAndShrink(visible = canDisplayNotificationDot && dynamicNotificationBadges) {
+                SliderPreference(
+                    label = stringResource(id = R.string.dynamic_notification_badge_size),
+                    adapter = prefs2.dynamicNotificationBadgeSize.getAdapter(),
+                    valueRange = 0.3F..0.7F,
+                    step = 0.05F,
+                    showAsPercentage = true,
                 )
             }
             ExpandAndShrink(visible = canDisplayNotificationDot && showNotificationCount) {

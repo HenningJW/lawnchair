@@ -16,11 +16,14 @@
 
 package com.android.launcher3.dot;
 
+import android.graphics.Bitmap;
+
 import androidx.annotation.NonNull;
 
 import com.android.launcher3.notification.NotificationKeyData;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -49,13 +52,14 @@ public class DotInfo {
         NotificationKeyData prevKey = indexOfPrevKey == -1 ? null
                 : mNotificationKeys.get(indexOfPrevKey);
         if (prevKey != null) {
-            if (prevKey.count == notificationKey.count) {
+            if (prevKey.count == notificationKey.count
+                    && prevKey.badgeImage == notificationKey.badgeImage) {
                 return false;
             }
-            // Notification was updated with a new count.
+            // Notification was updated with a new count or badge image.
             mTotalCount -= prevKey.count;
             mTotalCount += notificationKey.count;
-            prevKey.count = notificationKey.count;
+            mNotificationKeys.set(indexOfPrevKey, notificationKey);
             return true;
         }
         boolean added = mNotificationKeys.add(notificationKey);
@@ -82,6 +86,26 @@ public class DotInfo {
 
     public int getNotificationCount() {
         return Math.min(mTotalCount, MAX_COUNT);
+    }
+
+    /** Lawnchair: images for dynamic notification badges, newest first. */
+    @NonNull
+    public List<Bitmap> getBadgeImages() {
+        List<NotificationKeyData> withImage = new ArrayList<>();
+        for (NotificationKeyData key : mNotificationKeys) {
+            if (key.badgeImage != null) {
+                withImage.add(key);
+            }
+        }
+        if (withImage.isEmpty()) {
+            return Collections.emptyList();
+        }
+        withImage.sort((a, b) -> Long.compare(b.postTime, a.postTime));
+        List<Bitmap> images = new ArrayList<>(withImage.size());
+        for (NotificationKeyData key : withImage) {
+            images.add(key.badgeImage);
+        }
+        return images;
     }
 
     @NonNull

@@ -140,7 +140,11 @@ public class PopupDataProvider implements NotificationListener.NotificationsChan
             DotInfo prevDot = updatedDots.get(packageUserKey);
             DotInfo newDot = mPackageUserToDotInfos.get(packageUserKey);
             if (prevDot == null
-                    || prevDot.getNotificationCount() != newDot.getNotificationCount()) {
+                    || prevDot.getNotificationCount() != newDot.getNotificationCount()
+                    // Lawnchair: dynamic notification badges
+                    || prevDot.getNotificationKeys().size()
+                            != newDot.getNotificationKeys().size()
+                    || !prevDot.getBadgeImages().equals(newDot.getBadgeImages())) {
                 updatedDots.put(packageUserKey, newDot);
             } else {
                 // No need to update the dot if it already existed (no visual change).

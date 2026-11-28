@@ -318,6 +318,8 @@ class PreferenceManager2 @Inject constructor(
             withFreshCache {
                 NotificationBadgeImages.clear()
                 NotificationListener.requestFullRefresh()
+                // Folders only recompute their badge when a child's dot changes.
+                reloadHelper.recreate()
             }
         },
     )

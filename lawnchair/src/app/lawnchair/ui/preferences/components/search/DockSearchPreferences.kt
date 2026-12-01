@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.hotseat.DisabledHotseat
 import app.lawnchair.hotseat.HotseatMode
+import app.lawnchair.hotseat.HotseatQsbPosition
 import app.lawnchair.hotseat.LawnchairHotseat
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
@@ -79,6 +80,11 @@ fun DockSearchPreference(
                     HotseatModePreference(
                         adapter = hotseatModeAdapter,
                     )
+                    ExpandAndShrink(visible = hotseatModeAdapter.state.value != DisabledHotseat) {
+                        HotseatQsbPositionPreference(
+                            adapter = prefs2.hotseatQsbPosition.getAdapter(),
+                        )
+                    }
                 }
                 ExpandAndShrink(visible = hotseatModeAdapter.state.value != DisabledHotseat) {
                     Column {
@@ -251,6 +257,28 @@ private fun HotseatModePreference(
         adapter = adapter,
         entries = entries,
         label = stringResource(id = R.string.hotseat_mode_label),
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun HotseatQsbPositionPreference(
+    adapter: PreferenceAdapter<HotseatQsbPosition>,
+    modifier: Modifier = Modifier,
+) {
+    val entries = remember {
+        HotseatQsbPosition.entries.map { position ->
+            ListPreferenceEntry(
+                value = position,
+                label = { stringResource(id = position.nameResourceId) },
+            )
+        }
+    }
+
+    ListPreference(
+        adapter = adapter,
+        entries = entries,
+        label = stringResource(id = R.string.hotseat_qsb_position_label),
         modifier = modifier,
     )
 }

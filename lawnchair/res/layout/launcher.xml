@@ -50,6 +50,14 @@
             android:id="@+id/hotseat"
             layout="@layout/hotseat" />
 
+        <!-- Holds the dock search bar when it is placed at the top of the screen -->
+        <FrameLayout
+            android:id="@+id/top_qsb_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            launcher:layout_ignoreInsets="true" />
+
         <!-- Keep these behind the workspace so that they are not visible when
          we go into AllApps -->
         <com.android.launcher3.pageindicators.PageIndicatorDots

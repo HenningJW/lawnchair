@@ -217,6 +217,7 @@ fun ColumnScope.DockPreferencesPreview(modifier: Modifier = Modifier) {
 
         val adapters = listOf(
             prefs2.hotseatMode.getAdapter(),
+            prefs2.hotseatQsbPosition.getAdapter(),
             prefs.hotseatColumns.getAdapter(),
             prefs.hotseatColumnsUnfolded.getAdapter(),
             hotseatRows.getAdapter(),

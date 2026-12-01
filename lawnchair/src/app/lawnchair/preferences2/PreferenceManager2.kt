@@ -35,6 +35,7 @@ import app.lawnchair.gestures.config.GestureHandlerConfig
 import app.lawnchair.gestures.handlers.SleepMode
 import app.lawnchair.gestures.type.GestureType
 import app.lawnchair.hotseat.HotseatMode
+import app.lawnchair.hotseat.HotseatQsbPosition
 import app.lawnchair.icons.CustomAdaptiveIconDrawable
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.IconShapeManager
@@ -311,6 +312,14 @@ class PreferenceManager2 @Inject constructor(
     val themedHotseatQsb = preference(
         key = booleanPreferencesKey(name = "themed_hotseat_qsb"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_themed_hotseat_qsb),
+    )
+
+    val hotseatQsbPosition = preference(
+        key = stringPreferencesKey(name = "hotseat_qsb_position"),
+        defaultValue = HotseatQsbPosition.BELOW_ICONS,
+        parse = { HotseatQsbPosition.fromString(it) },
+        save = { it.key },
+        onSet = { reloadHelper.reloadGrid() },
     )
 
     val isHotseatEnabled = preference(

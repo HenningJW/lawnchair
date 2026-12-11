@@ -30,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.ViewCompat
-import androidx.core.view.isGone
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
@@ -53,6 +52,7 @@ import app.lawnchair.qsb.providers.PixelSearch
 import app.lawnchair.qsb.rememberAllAppsQsbState
 import app.lawnchair.search.LawnchairRecentSuggestionProvider
 import app.lawnchair.search.algorithms.LawnchairSearchAlgorithm
+import app.lawnchair.search.algorithms.engine.provider.apps.SearchText
 import app.lawnchair.theme.color.tokens.ColorTokens
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.util.ProvideLifecycleState
@@ -104,6 +104,12 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     private var isDirectFocus = false
     private var focusedResultTitle = ""
+
+    // Whether the highlighted result is an app action, not an app (see setFocusedResultTitle).
+    private var focusedResultIsAction = false
+
+    // Filled in when the hint is accepted (Tab, D-pad right or a tap); null without a hint.
+    private var pendingCompletion: String? = null
     private var canShowHint = false
     private var queryEmpty by mutableStateOf(true)
 
@@ -270,7 +276,20 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             if (event.action == MotionEvent.ACTION_DOWN && !input.hasFocus()) {
                 setDirectFocus(true)
             }
+            // A tap on the grey completion text after the query accepts it.
+            if (event.action == MotionEvent.ACTION_UP && isPastTypedText(event.x) && acceptCompletion()) {
+                return@setOnTouchListener true
+            }
             false
+        }
+
+        input.setOnKeyListener { _, keyCode, event ->
+            val accepts = keyCode == KeyEvent.KEYCODE_TAB ||
+                (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && input.selectionEnd == input.length())
+            if (!accepts || pendingCompletion == null) return@setOnKeyListener false
+            // Consume both down and up, so focus doesn't move on Tab.
+            if (event.action == KeyEvent.ACTION_DOWN) acceptCompletion()
+            true
         }
 
         input.onFocusChangeListener = { _, hasFocus ->
@@ -304,6 +323,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     animatePadding(initialPaddingLeft, initialPaddingRight)
                 }
                 focusedResultTitle = ""
+                pendingCompletion = null
                 input.setHint("")
                 hint.text = ""
             }
@@ -338,8 +358,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
         hideSearchBar = prefs2.hideAppDrawerSearchBar.firstCached()
         if (hideSearchBar) {
-            // GONE so top margin/height do not reserve empty space above the app list.
-            isGone = true
+            // Not GONE: key events such as Gboard's backspace only reach laid-out views.
+            isInvisible = true
             layoutParams.height = 0
         }
     }
@@ -394,8 +414,10 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         }
     }
 
+    /** [showArrow]: an app action, whose label may not start with the query; hint "→ label". */
     override fun setFocusedResultTitle(title: CharSequence?, sub: CharSequence?, showArrow: Boolean) {
         focusedResultTitle = title?.toString().orEmpty()
+        focusedResultIsAction = showArrow
         updateHint()
     }
 
@@ -404,23 +426,53 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     private fun updateHint() {
+        pendingCompletion = null
         val inputString = input.text.toString()
-        val inputLowerCase = inputString.lowercase(Locale.getDefault())
-        val focusedLowerCase = focusedResultTitle.lowercase(Locale.getDefault())
-        if (canShowHint &&
-            inputLowerCase.isNotEmpty() &&
-            focusedLowerCase.isNotEmpty() &&
-            focusedLowerCase.matches(Regex("^[\\x00-\\x7F]*$")) &&
-            focusedLowerCase.startsWith(inputLowerCase)
-        ) {
-            val hintColor = Themes.getAttrColor(context, android.R.attr.textColorTertiary)
-            val hintText = SpannableStringBuilder(inputString)
-                .append(focusedLowerCase.substring(inputLowerCase.length))
-            hintText.setSpan(ForegroundColorSpan(Color.TRANSPARENT), 0, inputLowerCase.length, SPAN_POINT_MARK)
-            hintText.setSpan(ForegroundColorSpan(hintColor), inputLowerCase.length, hintText.length, SPAN_POINT_MARK)
-            hint.text = hintText
-            hint.isVisible = true
+        val title = focusedResultTitle
+        if (!canShowHint || inputString.isEmpty() || title.isEmpty()) return
+        if (focusedResultIsAction && !prefs.searchActionAutocomplete.get()) {
+            hint.isInvisible = true
+            return
         }
+
+        // Compare without case and accents; cut at the typed length to line up on screen.
+        val titleStartsWithInput = title.length >= inputString.length &&
+            SearchText.normalize(title.substring(0, inputString.length)) == SearchText.normalize(inputString)
+        val suffix = when {
+            titleStartsWithInput -> title.substring(inputString.length).lowercase(Locale.getDefault())
+
+            focusedResultIsAction -> "  → $title"
+
+            else -> {
+                hint.isInvisible = true
+                return
+            }
+        }
+
+        val hintColor = Themes.getAttrColor(context, android.R.attr.textColorTertiary)
+        val hintText = SpannableStringBuilder(inputString).append(suffix)
+        hintText.setSpan(ForegroundColorSpan(Color.TRANSPARENT), 0, inputString.length, SPAN_POINT_MARK)
+        hintText.setSpan(ForegroundColorSpan(hintColor), inputString.length, hintText.length, SPAN_POINT_MARK)
+        hint.text = hintText
+        hint.isVisible = true
+        if (suffix.isNotEmpty()) pendingCompletion = title
+    }
+
+    /** Fills the search field with the hinted result's title. Returns false if there is none. */
+    private fun acceptCompletion(): Boolean {
+        val completion = pendingCompletion ?: return false
+        pendingCompletion = null
+        input.setText(completion)
+        input.setSelection(completion.length)
+        return true
+    }
+
+    /** Whether [x] (in the input's coordinates) is to the right of the typed text. */
+    private fun isPastTypedText(x: Float): Boolean {
+        if (pendingCompletion == null || layoutDirection == LAYOUT_DIRECTION_RTL) return false
+        val layout = input.layout ?: return false
+        val textEnd = input.totalPaddingLeft + layout.getLineWidth(0) - input.scrollX
+        return x > textEnd
     }
 
     override fun onGlobalLayout() {

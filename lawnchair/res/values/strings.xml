@@ -1038,6 +1038,7 @@
     <string name="search_pref_result_web_title">Web suggestions</string>
     <string name="search_pref_result_history_title">Search history</string>
     <string name="all_apps_search_result_calculator">Calculator</string>
+    <string name="all_apps_search_result_app_actions">App actions</string>
 
     <string name="search_empty_state_title">Start searching</string>
     <string name="search_empty_state_no_history_subtitle">Find apps, contacts, and more. Your recent searches will appear here.</string>
@@ -1053,6 +1054,11 @@
 
     <!-- Maximum xyz for each search result type -->
     <string name="max_apps_result_count_title">Maximum number of apps</string>
+    <string name="search_pref_result_app_actions_title">App actions</string>
+    <string name="search_pref_result_app_actions_desc">Show app shortcuts from any app whose name matches your search, such as \"New incognito tab\"</string>
+    <string name="max_app_actions_result_count_title">Maximum number of app actions</string>
+    <string name="search_pref_action_autocomplete_title">Autocomplete app actions</string>
+    <string name="search_pref_action_autocomplete_desc">Suggest the top app action in the search bar. Press Tab or tap the suggestion to fill it in</string>
     <string name="max_people_result_count_title">Maximum number of people</string>
     <string name="max_file_result_count_title">Maximum number of files</string>
     <string name="max_settings_entry_result_count_title">Maximum number of settings</string>

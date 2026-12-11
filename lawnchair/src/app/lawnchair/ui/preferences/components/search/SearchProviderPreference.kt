@@ -228,5 +228,37 @@ fun GenericSearchProviderPreference(
                 else -> {}
             }
         }
+
+        if (provider == SearchProviderId.APPS) {
+            AppActionsPreferences()
+        }
+    }
+}
+
+@Composable
+private fun AppActionsPreferences() {
+    val prefs = preferenceManager()
+    val prefs2 = preferenceManager2()
+    val appActionsAdapter = prefs.searchResultAppActions.getAdapter()
+
+    PreferenceGroup(heading = stringResource(R.string.search_pref_result_app_actions_title)) {
+        SwitchPreference(
+            adapter = appActionsAdapter,
+            label = stringResource(R.string.search_pref_result_app_actions_title),
+            description = stringResource(R.string.search_pref_result_app_actions_desc),
+        )
+        SliderPreference(
+            label = stringResource(R.string.max_app_actions_result_count_title),
+            adapter = prefs2.maxAppActionResultCount.getAdapter(),
+            valueRange = 1..10,
+            step = 1,
+            enabled = appActionsAdapter.state.value,
+        )
+        SwitchPreference(
+            adapter = prefs.searchActionAutocomplete.getAdapter(),
+            label = stringResource(R.string.search_pref_action_autocomplete_title),
+            description = stringResource(R.string.search_pref_action_autocomplete_desc),
+            enabled = appActionsAdapter.state.value,
+        )
     }
 }

@@ -101,7 +101,8 @@ sealed class LawnchairSearchAlgorithm(
                 (target.isApp && target.layoutType == SMALL_ICON_HORIZONTAL_TEXT) ||
                 target.isShortcut
             ) {
-                SearchAdapterItem.createAdapterItem(target, getGroupedBackground(index, appAndShortcutIndices))
+                // App actions form their own block below the app's shortcuts.
+                SearchAdapterItem.createAdapterItem(target, getGroupedBackground(index, contiguousRunOf(index, appAndShortcutIndices)))
             } else if (target.layoutType == ICON_SINGLE_VERTICAL_TEXT && target.extras.getBoolean(EXTRA_QUICK_LAUNCH, false)) {
                 SearchAdapterItem.createAdapterItem(target, normalBackground)
             } else {
@@ -202,6 +203,17 @@ sealed class LawnchairSearchAlgorithm(
         isLast -> bottomBackground
 
         else -> centerBackground
+    }
+
+    /** The run of consecutive values in sorted [indices] that contains [index]. */
+    private fun contiguousRunOf(index: Int, indices: List<Int>): List<Int> {
+        val position = indices.indexOf(index)
+        if (position < 0) return indices
+        var start = position
+        while (start > 0 && indices[start - 1] == indices[start] - 1) start--
+        var end = position
+        while (end < indices.lastIndex && indices[end + 1] == indices[end] + 1) end++
+        return indices.subList(start, end + 1)
     }
 
     private fun getGroupedBackground(index: Int, indices: List<Int>): SearchItemBackground = when {

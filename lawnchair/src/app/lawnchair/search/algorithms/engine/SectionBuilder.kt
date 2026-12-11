@@ -213,6 +213,33 @@ data object AppsAndShortcutsSectionBuilder : SectionBuilder {
     }
 }
 
+data object AppActionsSectionBuilder : SectionBuilder {
+    override fun build(
+        context: Context,
+        factory: SearchTargetFactory,
+        results: List<SearchResult>,
+    ): List<SearchTargetCompat> {
+        val actions = results.filterIsInstance<SearchResult.AppAction>()
+        if (actions.isEmpty()) {
+            return emptyList()
+        }
+
+        val targets = mutableListOf<SearchTargetCompat>()
+        targets.add(factory.createHeaderTarget(context.getString(R.string.all_apps_search_result_app_actions)))
+        targets.addAll(
+            actions.map {
+                factory.createShortcutTarget(
+                    shortcutInfo = it.data,
+                    subtitle = it.appTitle,
+                    quickLaunch = it.isQuickLaunch,
+                )
+            },
+        )
+        targets.add(factory.createHeaderTarget(SPACE))
+        return targets
+    }
+}
+
 data object EmptyStateSectionBuilder : SectionBuilder {
     override fun build(
         context: Context,

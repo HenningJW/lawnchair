@@ -50,6 +50,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import app.lawnchair.NotificationManager;
+import app.lawnchair.notification.NotificationBadgeImages;
 
 /**
  * A {@link NotificationListenerService} that sends updates to its
@@ -113,6 +114,14 @@ public class NotificationListener extends NotificationListenerService {
         }
     }
 
+    /** Lawnchair: re-sends every active notification to the listeners. */
+    public static void requestFullRefresh() {
+        NotificationListener notificationListener = getInstanceIfConnected();
+        if (notificationListener != null) {
+            notificationListener.onNotificationFullRefresh();
+        }
+    }
+
     public static void removeNotificationsChangedListener(NotificationsChangedListener listener) {
         if (listener != null) {
             sNotificationsChangedListeners.remove(listener);
@@ -129,7 +138,14 @@ public class NotificationListener extends NotificationListenerService {
         switch (message.what) {
             case MSG_NOTIFICATION_POSTED: {
                 StatusBarNotification sbn = (StatusBarNotification) message.obj;
-                mUiHandler.obtainMessage(notificationIsValidForUI(sbn)
+                boolean isValid = notificationIsValidForUI(sbn);
+                if (isValid) {
+                    // Lawnchair: load the dynamic badge image before the key data reads it.
+                    NotificationBadgeImages.prefetch(this, sbn);
+                } else {
+                    NotificationBadgeImages.remove(sbn.getKey());
+                }
+                mUiHandler.obtainMessage(isValid
                                 ? MSG_NOTIFICATION_POSTED : MSG_NOTIFICATION_REMOVED,
                         toKeyPair(sbn)).sendToTarget();
                 return true;
@@ -138,6 +154,7 @@ public class NotificationListener extends NotificationListenerService {
                 StatusBarNotification sbn = (StatusBarNotification) message.obj;
                 mUiHandler.obtainMessage(MSG_NOTIFICATION_REMOVED,
                         toKeyPair(sbn)).sendToTarget();
+                NotificationBadgeImages.remove(sbn.getKey());
 
                 NotificationGroup notificationGroup = mNotificationGroupMap.get(sbn.getGroupKey());
                 String key = sbn.getKey();
@@ -155,6 +172,10 @@ public class NotificationListener extends NotificationListenerService {
                     activeNotifications = Arrays.stream(getActiveNotificationsSafely(null))
                             .filter(this::notificationIsValidForUI)
                             .collect(Collectors.toList());
+                    // Lawnchair: PopupDataProvider reads the images on the UI thread.
+                    for (StatusBarNotification sbn : activeNotifications) {
+                        NotificationBadgeImages.prefetch(this, sbn);
+                    }
                 } else {
                     activeNotifications = new ArrayList<>();
                 }

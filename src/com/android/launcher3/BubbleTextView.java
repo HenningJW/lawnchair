@@ -46,6 +46,7 @@ import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.TypedArray;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -107,7 +108,9 @@ import com.android.launcher3.views.ActivityContext;
 import com.android.launcher3.views.FloatingIconViewCompanion;
 
 import java.text.NumberFormat;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -117,6 +120,8 @@ import app.lawnchair.gestures.IconGestureListener;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.util.LawnchairUtilsKt;
+import app.lawnchair.notification.DynamicBadgeRenderer;
+import app.lawnchair.notification.NotificationBadgeImages;
 import app.lawnchair.animation.PhysicsAnimator;
 
 /**
@@ -217,6 +222,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     protected DotRenderer.DrawParams mDotParams;
     private Animator mDotScaleAnim;
     private boolean mForceHideDot;
+    // Lawnchair: dynamic notification badge, kept after the dot is removed so it animates out.
+    private List<Bitmap> mDotBadgeImages = Collections.emptyList();
+    private int mDotBadgeNotificationCount;
+    private int mDotBadgeTotalCount;
 
     // These fields, related to showing running apps, are only used for Taskbar.
     private final int mRunningAppIndicatorHeight;
@@ -355,6 +364,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
      */
     public void reset() {
         mDotInfo = null;
+        mDotBadgeImages = Collections.emptyList();
         mDotParams.dotColor = Color.TRANSPARENT;
         mDotParams.appColor = Color.TRANSPARENT;
         cancelDotScaleAnim();
@@ -942,7 +952,16 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             final int scrollX = getScrollX();
             final int scrollY = getScrollY();
             canvas.translate(scrollX, scrollY);
-            mDotRenderer.draw(canvas, mDotParams, mDotInfo == null ? -1 : mDotInfo.getNotificationCount());
+            int count = mDotInfo == null ? -1 : mDotInfo.getNotificationCount();
+            if (!mDotBadgeImages.isEmpty()) {
+                DynamicBadgeRenderer.draw(canvas, mDotRenderer, mDotParams, mDotBadgeImages,
+                        mDotBadgeNotificationCount, mDotBadgeTotalCount);
+            } else if (NotificationBadgeImages.isEnabled()) {
+                // Lawnchair: with dynamic badges, plain dots follow the badge size too.
+                DynamicBadgeRenderer.drawDot(canvas, mDotRenderer, mDotParams, count);
+            } else {
+                mDotRenderer.draw(canvas, mDotParams, count);
+            }
             canvas.translate(-scrollX, -scrollY);
         }
     }
@@ -1382,6 +1401,11 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             boolean wasDotted = mDotInfo != null;
             mDotInfo = mActivity.getDotInfoForItem(itemInfo);
             boolean isDotted = mDotInfo != null;
+            if (isDotted) {
+                mDotBadgeImages = mDotInfo.getBadgeImages();
+                mDotBadgeNotificationCount = mDotInfo.getNotificationKeys().size();
+                mDotBadgeTotalCount = mDotInfo.getNotificationCount();
+            }
             float newDotScale = isDotted ? 1f : 0;
             if (mDisplay == DISPLAY_ALL_APPS || mDisplay == DISPLAY_PREDICTION_ROW) {
                 mDotRenderer = mActivity.getDeviceProfile().mDotRendererAllApps;

@@ -35,6 +35,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -87,6 +88,7 @@ import com.android.launcher3.model.data.AppPairInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.FolderInfo.LabelState;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.model.data.ItemInfoWithIcon;
 import com.android.launcher3.model.data.WorkspaceItemFactory;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.util.MultiTranslateDelegate;
@@ -97,11 +99,14 @@ import com.android.launcher3.views.FloatingIconViewCompanion;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
 
 import app.lawnchair.folder.FolderCoverMode;
 import app.lawnchair.folder.FolderLongPress;
+import app.lawnchair.notification.DynamicBadgeRenderer;
+import app.lawnchair.notification.NotificationBadgeImages;
 
 /**
  * An icon that can appear on in the workspace representing an {@link Folder}.
@@ -142,6 +147,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private boolean mForceHideDot;
     @ViewDebug.ExportedProperty(category = "launcher", deepExport = true)
     private final FolderDotInfo mDotInfo = new FolderDotInfo();
+    // Lawnchair: what the dot shows, kept while it animates out after the last notification.
+    private List<Bitmap> mDotBadgeImages = Collections.emptyList();
+    private int mDotBadgeCount;
     private DotRenderer mDotRenderer;
     @ViewDebug.ExportedProperty(category = "launcher", deepExport = true)
     private DotRenderer.DrawParams mDotParams;
@@ -519,10 +527,18 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     public void updateDotInfo() {
         boolean hadDot = hasDot();
         mDotInfo.reset();
+        // Lawnchair: with dynamic notification badges, apps without a sender photo show their icon.
+        boolean dynamicBadges = NotificationBadgeImages.isEnabled();
         for (ItemInfo si : mInfo.getContents()) {
-            mDotInfo.addDotInfo(mActivity.getDotInfoForItem(si));
+            Bitmap appIcon = dynamicBadges && si instanceof ItemInfoWithIcon iwi
+                    ? iwi.bitmap.icon : null;
+            mDotInfo.addDotInfo(mActivity.getDotInfoForItem(si), appIcon);
         }
         boolean isDotted = hasDot();
+        if (mDotInfo.hasDot()) {
+            mDotBadgeImages = mDotInfo.getBadgeImages();
+            mDotBadgeCount = mDotInfo.getNotificationCount();
+        }
         float newDotScale = isDotted ? 1f : 0f;
         // Animate when a dot is first added or when it is removed.
         if ((hadDot ^ isDotted) && isShown()) {
@@ -707,8 +723,19 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 mDotRenderer.draw(canvas, mDotParams,
                         coverDotInfo == null ? 0 : coverDotInfo.getNotificationCount());
             } else {
-                mDotParams.dotColor = mBackground.getDotColor();
-                mDotRenderer.draw(canvas, mDotParams);
+                // Lawnchair: "Managed by Lawnchair" stores 0, which would draw a transparent dot.
+                int dotColor = mBackground.getDotColor();
+                mDotParams.dotColor = dotColor != 0
+                        ? dotColor : Themes.getAttrColor(getContext(), R.attr.notificationDotColor);
+                if (!mDotBadgeImages.isEmpty()) {
+                    // Lawnchair: dynamic notification badges
+                    DynamicBadgeRenderer.draw(canvas, mDotRenderer, mDotParams, mDotBadgeImages,
+                            mDotBadgeImages.size(), mDotBadgeCount);
+                } else if (NotificationBadgeImages.isEnabled()) {
+                    DynamicBadgeRenderer.drawDot(canvas, mDotRenderer, mDotParams, mDotBadgeCount);
+                } else {
+                    mDotRenderer.draw(canvas, mDotParams, mDotBadgeCount);
+                }
             }
         }
     }

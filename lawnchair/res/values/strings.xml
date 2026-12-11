@@ -316,6 +316,10 @@
 
     <string name="notification_dots">Notification dots</string>
     <string name="show_notification_count">Show notification counter</string>
+    <string name="dynamic_notification_badges">Dynamic notification badges</string>
+    <string name="dynamic_notification_badges_description">Show the sender\'s photo instead of a dot when a notification has one</string>
+    <string name="dynamic_notification_badge_size">Badge size</string>
+    <string name="show_notification_count_dynamic_badges_description">Show the number of notifications on dots of apps without a sender\'s photo</string>
     <string name="notification_dots_color">Notification dot color</string>
     <string name="notification_dots_text_color">Notification counter color</string>
     <string name="notification_dots_color_contrast_warning_always">Notification dot and counter colors don\'t have enough contrast with each other</string>

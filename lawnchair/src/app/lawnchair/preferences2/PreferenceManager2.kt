@@ -38,6 +38,7 @@ import app.lawnchair.hotseat.HotseatMode
 import app.lawnchair.icons.CustomAdaptiveIconDrawable
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.IconShapeManager
+import app.lawnchair.notification.NotificationBadgeImages
 import app.lawnchair.predictions.PredictionMode
 import app.lawnchair.preferences.PreferenceManager as LawnchairPreferenceManager
 import app.lawnchair.qsb.providers.QsbSearchProvider
@@ -67,6 +68,7 @@ import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.graphics.ThemeManager as L3ThemeManager
+import com.android.launcher3.notification.NotificationListener
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.DaggerSingletonObject
 import com.android.launcher3.util.DynamicResource
@@ -305,6 +307,27 @@ class PreferenceManager2 @Inject constructor(
     val showNotificationCount = preference(
         key = booleanPreferencesKey(name = "show_notification_count"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_show_notification_count),
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
+    val dynamicNotificationBadges = preference(
+        key = booleanPreferencesKey(name = "dynamic_notification_badges"),
+        defaultValue = context.resources.getBoolean(R.bool.config_default_dynamic_notification_badges),
+        onSet = {
+            // Drop or rebuild the images once the cache has the new value.
+            withFreshCache {
+                NotificationBadgeImages.clear()
+                NotificationListener.requestFullRefresh()
+                // Folders only recompute their badge when a child's dot changes.
+                reloadHelper.recreate()
+            }
+        },
+    )
+
+    /** Diameter of dynamic notification badges as a fraction of the icon size. */
+    val dynamicNotificationBadgeSize = preference(
+        key = floatPreferencesKey(name = "dynamic_notification_badge_size"),
+        defaultValue = resourceProvider.getFloat(R.dimen.config_default_dynamic_notification_badge_size),
         onSet = { reloadHelper.reloadGrid() },
     )
 

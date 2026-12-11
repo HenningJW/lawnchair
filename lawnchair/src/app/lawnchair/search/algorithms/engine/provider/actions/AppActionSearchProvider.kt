@@ -26,6 +26,9 @@ object AppActionSearchProvider {
     private val STRONG_APP_MATCHES = setOf(MatchType.EXACT_MATCH, MatchType.DIRECT_PREFIX, MatchType.INITIALS)
     private val STRONG_ACTION_MATCHES = setOf(MatchType.EXACT_MATCH, MatchType.DIRECT_PREFIX)
 
+    /** Match types that count as fuzzy search; actions only use them when it is on. */
+    private val APPROXIMATE_MATCHES = setOf(MatchType.SUBSEQUENCE, MatchType.FUZZY)
+
     /** [excludedApp]'s shortcuts are already shown, so its actions are skipped. */
     fun search(
         context: Context,
@@ -92,7 +95,7 @@ object AppActionSearchProvider {
         if (ranked.isEmpty()) return emptyList()
 
         val bestAppMatch = appResults
-            .map { AppMatcher.match(SearchText.normalize(it.title?.toString().orEmpty()), normalizedQuery).type }
+            .map { AppMatcher.match(SearchText.stripDiacritics(it.title?.toString().orEmpty()), normalizedQuery).type }
             .minByOrNull { it.priority }
         val highlightFirst = shouldHighlightAction(bestAppMatch, ranked.first().third.type)
 
@@ -129,7 +132,7 @@ object AppActionSearchProvider {
         val fuzzyAllowed = allowFuzzy && query.length >= MIN_FUZZY_QUERY_LENGTH
         return texts
             .map { AppMatcher.match(it, query) }
-            .map { if (it.type == MatchType.FUZZY && !fuzzyAllowed) NO_MATCH else it }
+            .map { if (it.type in APPROXIMATE_MATCHES && !fuzzyAllowed) NO_MATCH else it }
             .minWithOrNull(compareBy<MatchResult>({ it.type.priority }, { -it.score }))
             ?: NO_MATCH
     }

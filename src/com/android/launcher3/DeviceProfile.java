@@ -93,6 +93,7 @@ import app.lawnchair.DeviceProfileOverrides;
 import app.lawnchair.LawnchairApp;
 import app.lawnchair.LawnchairAppKt;
 import app.lawnchair.hotseat.HotseatMode;
+import app.lawnchair.hotseat.HotseatQsbPosition;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.theme.color.ColorOption;
@@ -351,6 +352,8 @@ public class DeviceProfile {
     private float widgetPaddingFactor;
     private float drawerPaddingTopFactor;
     private PreferenceManager2 preferenceManager2 = null;
+    private boolean mQsbAboveHotseatPref;
+    private boolean mQsbAtScreenTop;
 
     /** TODO: Once we fully migrate to staged split, remove "isMultiWindowMode" */
     DeviceProfile(Context context, InvariantDeviceProfile inv, Info info,
@@ -517,6 +520,15 @@ public class DeviceProfile {
 
         HotseatMode hotseatMode = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatMode());
         boolean isQsbEnable = hotseatMode.getLayoutResourceId() != R.layout.empty_view;
+        HotseatQsbPosition qsbPosition = isQsbEnable
+                ? PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatQsbPosition())
+                : HotseatQsbPosition.BELOW_ICONS;
+        mQsbAboveHotseatPref = qsbPosition == HotseatQsbPosition.ABOVE_ICONS;
+        mQsbAtScreenTop = qsbPosition == HotseatQsbPosition.TOP_OF_SCREEN
+                && !isVerticalBarLayout() && !isQsbOnTop() && !inv.isFixedLandscape
+                && PreferenceCacheExtensionsKt.firstCached(preferenceManager2.isHotseatEnabled());
+        // LC-Note: with the QSB at the top of the screen the dock is sized as if it had no QSB.
+        boolean isQsbInDock = isQsbEnable && !mQsbAtScreenTop;
 
         numShownHotseatIcons = displayOptionSpec.numShownHotseatIcons;
         numHotseatRows = Math.max(1, Math.min(2, PreferenceManager.getInstance(context).getHotseatRows().get()));
@@ -551,7 +563,7 @@ public class DeviceProfile {
             hotseatBarBottomSpace = pxFromDp(inv.hotseatBarBottomSpace[mTypeIndex], mMetrics);
         }
 
-        if (!isQsbEnable) {
+        if (!isQsbInDock) {
             hotseatBarBottomSpace = 0;
             hotseatQsbSpace = 0;
         }
@@ -578,7 +590,7 @@ public class DeviceProfile {
 
         if (!isVerticalBarLayout()) {
             // Have a little space between the inset and the QSB
-            if (!isQsbEnable && mInsets.bottom + minQsbMargin > hotseatBarBottomSpace) {
+            if (!isQsbInDock && mInsets.bottom + minQsbMargin > hotseatBarBottomSpace) {
                 int availableSpace = hotseatQsbSpace - (mInsets.bottom - hotseatBarBottomSpace);
 
                 // Only change the spaces if there is space
@@ -899,7 +911,8 @@ public class DeviceProfile {
         int iconTextHeight = Utilities.calculateTextHeight(iconTextSizePx);
         boolean isLabelInDock = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getEnableLabelInDock());
         HotseatMode hotseatMode = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatMode());
-        boolean isQsbEnable = hotseatMode.getLayoutResourceId() != R.layout.empty_view;
+        boolean isQsbEnable = hotseatMode.getLayoutResourceId() != R.layout.empty_view
+                && !mQsbAtScreenTop;
         // Ensure there is enough space for folder icons and vertical centering in dock cells.
         hotseatCellHeightPx = app.lawnchair.util.DockCellSize.calculate(
                 hotseatIconSizePx, iconTextHeight, isLabelInDock, pxFromDp(48, mMetrics));
@@ -931,7 +944,7 @@ public class DeviceProfile {
         } else {
             hotseatBarSizePx = hotseatIconSizePx
                     + hotseatQsbSpace
-                    + getHotseatProfile().getQsbVisualHeight()
+                    + (mQsbAtScreenTop ? 0 : getHotseatProfile().getQsbVisualHeight())
                     + hotseatBarBottomSpacePx
                     + space
                     + extraRowsHeight;
@@ -1798,6 +1811,9 @@ public class DeviceProfile {
             // The dock (hotseatBarSizePx) reservation in the bottom padding must be preserved,
             // otherwise reducing the factor pulls the last row into the dock and clips it.
             paddingTop = Math.round(paddingTop * workspacePaddingVerticalFactor);
+            if (isQsbAtScreenTop()) {
+                paddingTop += getTopQsbMarginPx() + getHotseatProfile().getQsbHeight();
+            }
             int bottomHotseatReserve = Math.min(hotseatBarSizePx, paddingBottom);
             paddingBottom = bottomHotseatReserve
                     + Math.round((paddingBottom - bottomHotseatReserve) * workspacePaddingVerticalFactor);
@@ -1960,7 +1976,7 @@ public class DeviceProfile {
             int iconExtraSpacePx = iconSizePx - getIconVisibleSizePx(iconSizePx);
             int sideSpacing = (mDeviceProperties.getAvailableWidthPx() - (hotseatQsbWidth + iconExtraSpacePx)) / 2;
             hotseatBarPadding.set(sideSpacing,
-                    0,
+                    getHotseatBarTopPadding(),
                     sideSpacing,
                     getHotseatBarBottomPadding());
         } else {
@@ -1974,7 +1990,7 @@ public class DeviceProfile {
             hotseatBarPadding.set(
                     hotseatAdjustment + workspacePadding.left + cellLayoutPaddingPx.left
                             + mInsets.left,
-                    0,
+                    getHotseatBarTopPadding(),
                     hotseatAdjustment + workspacePadding.right + cellLayoutPaddingPx.right
                             + mInsets.right,
                     getHotseatBarBottomPadding());
@@ -2036,11 +2052,35 @@ public class DeviceProfile {
         return isTaskbarPresent || mDeviceProperties.isTwoPanels();
     }
 
+    /** LC-Note: Phone dock with the search bar moved above the icons by the user. */
+    private boolean isQsbAboveHotseat() {
+        return mQsbAboveHotseatPref && !isVerticalBarLayout() && !isQsbInline && !isQsbOnTop()
+                && !inv.isFixedLandscape;
+    }
+
+    /** LC-Note: The dock QSB is shown at the top of the screen instead of in the dock. */
+    public boolean isQsbAtScreenTop() {
+        return mQsbAtScreenTop;
+    }
+
+    /** Space between the top inset and the QSB when it is at the top of the screen. */
+    public int getTopQsbMarginPx() {
+        return pxFromDp(8, mMetrics);
+    }
+
+    private int getHotseatBarTopPadding() {
+        if (!isQsbAboveHotseat()) return 0;
+        return Math.max(0, hotseatBarSizePx - getHotseatBarBottomPadding()
+                - hotseatCellHeightPx * numHotseatRows);
+    }
+
     /**
      * Returns the number of pixels the QSB is translated from the bottom of the screen.
      */
     public int getQsbOffsetY() {
-        if (mDeviceProperties.isPhone() && isQsbInline) {
+        if (isQsbAboveHotseat()) {
+            return hotseatBarSizePx - getHotseatProfile().getQsbHeight();
+        } else if (mDeviceProperties.isPhone() && isQsbInline) {
             return getHotseatBarBottomPadding()
                     - ((getHotseatProfile().getQsbHeight() - hotseatCellHeightPx) / 2);
         } else if (isQsbOnTop() || (mDeviceProperties.isLandscape() && isQsbInline)) { // LC-Note: isQsbOnTop
@@ -2055,7 +2095,9 @@ public class DeviceProfile {
      * Returns the number of pixels the hotseat is translated from the bottom of the screen.
      */
     private int getHotseatBarBottomPadding() {
-        if (isQsbOnTop() || isQsbInline) { // LC-Note: isQsbOnTop
+        if (isQsbAboveHotseat()) {
+            return Math.max(0, hotseatBarBottomSpacePx - (Math.abs(hotseatCellHeightPx - iconSizePx) / 2));
+        } else if (isQsbOnTop() || isQsbInline) { // LC-Note: isQsbOnTop
             return hotseatBarBottomSpacePx - (Math.abs(hotseatCellHeightPx - iconSizePx) / 2);
         } else {
             return hotseatBarSizePx - hotseatCellHeightPx * numHotseatRows;
@@ -2067,7 +2109,9 @@ public class DeviceProfile {
      * bottom of the screen.
      */
     public int getBubbleBarVerticalCenterForHome() {
-        if (shouldAlignBubbleBarWithHotseat()) {
+        if (shouldAlignBubbleBarWithHotseat() && isQsbAboveHotseat()) {
+            return getHotseatBarBottomPadding() + hotseatCellHeightPx / 2;
+        } else if (shouldAlignBubbleBarWithHotseat()) {
             return hotseatBarSizePx
                     - (isQsbInline ? 0 : getHotseatProfile().getQsbVisualHeight())
                     - hotseatQsbSpace

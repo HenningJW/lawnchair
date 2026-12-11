@@ -35,4 +35,11 @@
         android:id="@+id/hotseat"
         layout="@layout/hotseat" />
 
+    <FrameLayout
+        android:id="@+id/top_qsb_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        launcher:layout_ignoreInsets="true" />
+
 </view>

@@ -79,6 +79,8 @@ public class Hotseat extends FrameLayout implements Insettable {
     public static final int ALPHA_CHANNEL_TASKBAR_STASH = 2;
     public static final int ALPHA_CHANNEL_ASSISTANT_VISIBILITY = 3;
     public static final int ALPHA_CHANNEL_CHANNELS_COUNT = 4;
+    // LC-Note: QSB-only channel; follows the dock's state alpha while the QSB is at the top.
+    private static final int QSB_ALPHA_CHANNEL_LAUNCHER_STATE = ALPHA_CHANNEL_CHANNELS_COUNT;
 
     @Retention(RetentionPolicy.RUNTIME)
     @IntDef({ALPHA_CHANNEL_TASKBAR_ALIGNMENT, ALPHA_CHANNEL_PREVIEW_RENDERER,
@@ -195,7 +197,7 @@ public class Hotseat extends FrameLayout implements Insettable {
         }
         mIconsTranslationXFactory = new MultiPropertyFactory<>(mIconsContainer,
                 VIEW_TRANSLATE_X, ICONS_TRANSLATION_X_CHANNELS_COUNT, Float::sum);
-        mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT);
+        mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT + 1);
         mQsbAlphaChannels.setUpdateVisibility(true);
 
         setUpBackground();
@@ -458,7 +460,41 @@ public class Hotseat extends FrameLayout implements Insettable {
         Rect padding = grid.getHotseatLayoutPadding(getContext());
         setPadding(padding.left, padding.top, padding.right, padding.bottom);
         setLayoutParams(lp);
+        updateQsbPlacement(grid, insets, padding);
         InsettableFrameLayout.dispatchInsets(this, insets);
+    }
+
+    /** Moves the QSB between the dock and the container at the top of the screen. */
+    private void updateQsbPlacement(DeviceProfile grid, Rect insets, Rect padding) {
+        ViewGroup topContainer = getParent() instanceof ViewGroup parent
+                ? parent.findViewById(R.id.top_qsb_container) : null;
+        boolean atTop = grid.isQsbAtScreenTop() && topContainer != null;
+        ViewGroup target = atTop ? topContainer : this;
+        if (mQsb.getParent() != target) {
+            if (mQsb.getParent() instanceof ViewGroup oldParent) {
+                oldParent.removeView(mQsb);
+            }
+            target.addView(mQsb, new LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER_HORIZONTAL));
+        }
+        if (!atTop) return;
+
+        mQsb.getLayoutParams().height = grid.getHotseatProfile().getQsbHeight();
+        MarginLayoutParams containerLp = (MarginLayoutParams) topContainer.getLayoutParams();
+        containerLp.topMargin = insets.top + grid.getTopQsbMarginPx();
+        topContainer.setLayoutParams(containerLp);
+        topContainer.setPadding(padding.left, 0, padding.right, 0);
+    }
+
+    /** Whether the QSB currently lives at the top of the screen instead of in the dock. */
+    public boolean isQsbAtScreenTop() {
+        return mQsb.getParent() != this;
+    }
+
+    /** Alpha for the QSB that follows launcher state while it is at the top of the screen. */
+    public MultiProperty getQsbLauncherStateAlpha() {
+        return mQsbAlphaChannels.get(QSB_ALPHA_CHANNEL_LAUNCHER_STATE);
     }
 
     public void setWorkspace(Workspace<?> w) {
@@ -469,7 +505,7 @@ public class Hotseat extends FrameLayout implements Insettable {
     }
 
     private boolean isTouchOnQsb(MotionEvent ev) {
-        if (mQsb == null || mQsb.getVisibility() != VISIBLE) {
+        if (mQsb == null || mQsb.getVisibility() != VISIBLE || isQsbAtScreenTop()) {
             return false;
         }
         float x = ev.getX();
@@ -567,6 +603,8 @@ public class Hotseat extends FrameLayout implements Insettable {
                     makeMeasureSpec(mPageIndicatorHeight, MeasureSpec.EXACTLY));
         }
 
+        if (isQsbAtScreenTop()) return;
+
         int width;
         if (dp.isQsbInline) {
             width = dp.hotseatQsbWidth;
@@ -606,6 +644,8 @@ public class Hotseat extends FrameLayout implements Insettable {
         } else {
             mPageIndicator.setVisibility(GONE);
         }
+
+        if (isQsbAtScreenTop()) return;
 
         int qsbMeasuredWidth = mQsb.getMeasuredWidth();
         int left;
